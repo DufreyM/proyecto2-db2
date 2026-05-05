@@ -20,7 +20,20 @@ Motor de recomendación de contenido (películas y series) basado en Neo4j AuraD
 
 ## Cómo correr el proyecto
 
-### 1. Backend
+### 1. Variables de entorno
+
+Crea el archivo `backend/.env` con las credenciales de tu instancia Neo4j AuraDB:
+
+```env
+NEO4J_URI=neo4j+s://<id>.databases.neo4j.io
+NEO4J_USER=<usuario>
+NEO4J_PASSWORD=<contraseña>
+NEO4J_DATABASE=<nombre-base>
+```
+
+> Las credenciales se obtienen al crear la instancia en [console.neo4j.io](https://console.neo4j.io). El archivo `.env` está en `.gitignore` y nunca se sube al repositorio.
+
+### 2. Backend
 
 ```bash
 cd backend
@@ -31,7 +44,21 @@ uvicorn main:app --reload
 API disponible en `http://localhost:8000`
 Documentación interactiva (Swagger) en `http://localhost:8000/docs`
 
-### 2. Enriquecer datos en Neo4j (una sola vez)
+### 3. Cargar datos en Neo4j (una sola vez)
+
+La primera vez debes poblar la base de datos ejecutando los scripts en orden:
+
+```bash
+cd backend
+python scripts/load_data.py    # carga el CSV de Netflix (~8800 títulos)
+python scripts/add_likes.py    # crea usuarios y relaciones LIKES
+python scripts/add_follows.py  # crea relaciones FOLLOWS entre usuarios
+python scripts/add_country.py  # agrega propiedad country a los nodos
+```
+
+> Esto solo se hace una vez. Los datos quedan persistidos en AuraDB.
+
+### 4. Enriquecer datos en Neo4j (una sola vez)
 
 ```bash
 cd backend
@@ -40,7 +67,7 @@ python scripts/enrich_properties.py
 
 Agrega las propiedades faltantes (nationality, birthYear, awards, popularityScore, etc.) a todos los nodos ya cargados sin borrar nada.
 
-### 3. Frontend
+### 5. Frontend
 
 ```bash
 cd frontend
