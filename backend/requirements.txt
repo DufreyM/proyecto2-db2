@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+neo4j
+pandas
+python-multipart
+python-dotenv
