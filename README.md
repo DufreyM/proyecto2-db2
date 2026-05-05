@@ -1,7 +1,7 @@
 # DBLikes — Sistema de Recomendación Netflix con Neo4j
 
 **Proyecto 2 · Base de Datos 2 · UVG Semestre I 2026**
-**Integrantes:** Leonardo Dufrey Mejía (23648) · María José Girón Isidro (23559)
+**Integrantes:** Leonardo Dufrey Mejía (23648) · María José Girón Isidro (23559) · Dilary Sarahí Cruz López (231010)
 
 ---
 
