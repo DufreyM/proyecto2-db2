@@ -1,60 +1,84 @@
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
 import pandas as pd
 from db import get_session
 
-df = pd.read_csv("netflix_titles.csv")
+df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', 'netflix_titles.csv'))
+df = df.where(pd.notna(df), None)
+
+BATCH = 500
+
+def chunks(lst, n):
+    for i in range(0, len(lst), n):
+        yield lst[i:i+n]
 
 def load_data():
     session = get_session()
+    rows = df.to_dict('records')
 
-    for _, row in df.iterrows():
+    print(f"Cargando {len(rows)} títulos...")
+
+    # Content nodes
+    for batch in chunks(rows, BATCH):
         session.run("""
-        MERGE (c:Content {showId: $id})
-        SET c.title = $title,
-            c.type = $type,
-            c.releaseYear = $year,
-            c.country = $country
-        """, {
-            "id": row["show_id"],
-            "title": row["title"],
-            "type": row["type"],
-            "year": row["release_year"],
-            "country": row["country"]
-        })
+        UNWIND $rows AS r
+        MERGE (c:Content {showId: r.show_id})
+        SET c.title = r.title, c.type = r.type,
+            c.releaseYear = r.release_year, c.country = r.country
+        """, {"rows": [{k: row[k] for k in ['show_id','title','type','release_year','country']} for row in batch]})
+    print("✓ Content cargado")
 
-        # ACTORES
-        if pd.notna(row["cast"]):
-            actors = row["cast"].split(", ")
-            for actor in actors:
-                session.run("""
-                MERGE (a:Actor {name: $name})
-                WITH a
-                MATCH (c:Content {showId: $id})
-                MERGE (a)-[:ACTED_IN]->(c)
-                """, {"name": actor, "id": row["show_id"]})
+    # Actors
+    actor_rels = []
+    for row in rows:
+        if row['cast']:
+            for a in str(row['cast']).split(', '):
+                actor_rels.append({'name': a.strip(), 'id': row['show_id']})
+    for batch in chunks(actor_rels, BATCH):
+        session.run("""
+        UNWIND $rows AS r
+        MERGE (a:Actor {name: r.name})
+        WITH a, r
+        MATCH (c:Content {showId: r.id})
+        MERGE (a)-[:ACTED_IN]->(c)
+        """, {"rows": batch})
+    print("✓ Actores cargados")
 
-        # DIRECTOR
-        if pd.notna(row["director"]):
-            directors = row["director"].split(", ")
-            for director in directors:
-                session.run("""
-                MERGE (d:Director {name: $name})
-                WITH d
-                MATCH (c:Content {showId: $id})
-                MERGE (d)-[:DIRECTED]->(c)
-                """, {"name": director, "id": row["show_id"]})
+    # Directors
+    dir_rels = []
+    for row in rows:
+        if row['director']:
+            for d in str(row['director']).split(', '):
+                dir_rels.append({'name': d.strip(), 'id': row['show_id']})
+    for batch in chunks(dir_rels, BATCH):
+        session.run("""
+        UNWIND $rows AS r
+        MERGE (d:Director {name: r.name})
+        WITH d, r
+        MATCH (c:Content {showId: r.id})
+        MERGE (d)-[:DIRECTED]->(c)
+        """, {"rows": batch})
+    print("✓ Directores cargados")
 
-        # GÉNEROS
-        if pd.notna(row["listed_in"]):
-            genres = row["listed_in"].split(", ")
-            for genre in genres:
-                session.run("""
-                MERGE (g:Genre {name: $name})
-                WITH g
-                MATCH (c:Content {showId: $id})
-                MERGE (c)-[:BELONGS_TO]->(g)
-                """, {"name": genre, "id": row["show_id"]})
+    # Genres
+    genre_rels = []
+    for row in rows:
+        if row['listed_in']:
+            for g in str(row['listed_in']).split(', '):
+                genre_rels.append({'name': g.strip(), 'id': row['show_id']})
+    for batch in chunks(genre_rels, BATCH):
+        session.run("""
+        UNWIND $rows AS r
+        MERGE (g:Genre {name: r.name})
+        WITH g, r
+        MATCH (c:Content {showId: r.id})
+        MERGE (c)-[:BELONGS_TO]->(g)
+        """, {"rows": batch})
+    print("✓ Géneros cargados")
 
     session.close()
+    print("¡Listo! Datos cargados exitosamente.")
 
 if __name__ == "__main__":
     load_data()
